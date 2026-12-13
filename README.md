@@ -4,9 +4,9 @@
 ![React](https://img.shields.io/badge/React-19-61dafb)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
-A small URL shortener — paste a long link, get a short one. Flask serves the
-built React frontend, stores links in SQLite, and redirects each short code
-to its destination.
+**Live at [url.himc29.dev](https://url.himc29.dev)** — use it like any other
+URL shortener. Flask serves the built React frontend, stores links in SQLite,
+and redirects each short code to its destination.
 
 ## Using it
 
