@@ -423,6 +423,10 @@ export default function App() {
                         className="text-brass hover:underline"
                     >
                         himc29.dev
+                    </a>{" "}
+                    ·{" "}
+                    <a href="/privacy" className="text-brass hover:underline">
+                        Privacy Policy
                     </a>
                 </p>
             </footer>

@@ -106,6 +106,8 @@ def _gone():
 
 
 @app.route("/")
+@app.route("/privacy")
+@app.route("/privacy/")
 def serve_frontend():
     return send_from_directory(DIST_DIR, "index.html")
 

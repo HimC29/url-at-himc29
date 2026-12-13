@@ -63,6 +63,12 @@ class ShortenerTests(unittest.TestCase):
     def create(self, url="https://example.com/a-very-long-url", **kw):
         return self.client.post("/api/links", json={"url": url}, **kw)
 
+    def test_privacy_page_serves_frontend(self):
+        for path in ("/privacy", "/privacy/"):
+            r = self.client.get(path)
+            self.assertEqual(r.status_code, 200, path)
+            self.assertIn(b'id="root"', r.data)
+
     def test_health(self):
         r = self.client.get("/api/health")
         self.assertEqual(r.status_code, 200)
