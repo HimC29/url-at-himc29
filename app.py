@@ -1,5 +1,7 @@
 from flask import Flask, request, jsonify
 import sqlite3
+import secrets
+import string
 import os
 
 app = Flask(__name__)
@@ -23,6 +25,16 @@ def init_db():
 
 
 init_db()
+
+
+def generate_code():
+    allowed = string.ascii_letters + string.digits
+    code_array = []
+
+    for i in range(6):
+        code_array.append(secrets.choice(allowed))
+
+    return "".join(code_array)
 
 
 @app.route("/")
