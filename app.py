@@ -91,6 +91,18 @@ def parse_url(data):
     return cleaned, None
 
 
+def get_url(code):
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            "SELECT url FROM links WHERE code = ?",
+            (code,),
+        ).fetchone()
+    finally:
+        conn.close()
+    return row[0] if row else None
+
+
 @app.route("/")
 def home():
     return "hello"
@@ -108,3 +120,15 @@ def create_link():
         "code": code,
         "shortUrl": BASE_URL + "/" + code,
     }), 201
+
+
+@app.route("/<code>")
+def follow_link(code):
+    url = get_url(code)
+    if not url:
+        return jsonify({
+            "error": "not_found",
+            "message": "Short link not found."
+        }), 404
+
+    return redirect(url, code=302)
