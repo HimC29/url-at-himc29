@@ -70,9 +70,12 @@ expired ones `410`. There are no accounts and no saved-link history.
 | `validation.py`           | URL validation before a link is saved                              |
 | `frontend/src/App.jsx`    | The whole page: form, error/result states, copy button             |
 | `frontend/src/mockApi.js` | Dev-only mock API (stripped from production builds)                |
+| `tests/`                  | Backend `unittest` suite (throwaway temp DB)                       |
 | `docs/`                   | `API.md` contract, `ui.md` design brief, `improvements.md` backlog |
 
 ## Run locally
+
+Requires Python 3.11+ and Node `^20.19.0 || >=22.12.0` (Vite's requirement).
 
 ```bash
 git clone https://github.com/HimC29/url-at-himc29
