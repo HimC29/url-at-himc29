@@ -2,8 +2,12 @@ import ipaddress
 import string
 from urllib.parse import urlparse
 
-from config import RISKY_EXTENSIONS
+from config import BASE_URL, RISKY_EXTENSIONS
 from db import _is_banned_domain
+
+# Hostname of this shortener (from BASE_URL): links back to it are rejected
+# so short codes cannot be chained into loops.
+_BASE_HOSTNAME = (urlparse(BASE_URL).hostname or "").lower().rstrip(".")
 
 
 def _is_raw_ip_hostname(hostname):
@@ -50,10 +54,19 @@ def parse_url(data):
     if parsed.scheme not in ("http", "https") or not parsed.netloc or not hostname:
         return None, "Url must start with http:// or https://."
 
+    if parsed.username or parsed.password:
+        return None, "Url must not contain credentials."
+
     try:
-        _ = parsed.port
+        port = parsed.port
     except ValueError:
         return None, "Url has an invalid port."
+
+    if port == 0:
+        return None, "Url has an invalid port."
+
+    if _BASE_HOSTNAME and hostname.lower().rstrip(".") == _BASE_HOSTNAME:
+        return None, "Url must not point to this shortener."
 
     if _is_raw_ip_hostname(hostname):
         return None, "Url hostname must not be an IP address."

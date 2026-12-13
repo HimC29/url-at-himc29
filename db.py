@@ -48,6 +48,15 @@ def init_db():
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS rate_limits (
+                client_key TEXT PRIMARY KEY,
+                window_start TEXT NOT NULL,
+                count INTEGER NOT NULL
+            )
+            """
+        )
         columns = {row[1] for row in conn.execute("PRAGMA table_info(links)")}
         if "expires_at" not in columns:
             conn.execute(
@@ -83,6 +92,7 @@ def generate_code():
 
 
 def save_link(url, max_attempts=10):
+    purge_expired()
     conn = get_conn()
     now = datetime.now(UTC)
     created_at = now.isoformat()
@@ -146,5 +156,75 @@ def get_link(code):
             "SELECT url, created_at, expires_at FROM links WHERE code = ?",
             (code,),
         ).fetchone()
+    finally:
+        conn.close()
+
+
+def purge_expired():
+    """Delete expired links so codes/rows do not accumulate forever."""
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            "SELECT code, created_at, expires_at FROM links"
+        ).fetchall()
+        expired = [
+            code
+            for code, created_at, expires_at in rows
+            if _is_expired(expires_at, created_at)
+        ]
+        conn.executemany(
+            "DELETE FROM links WHERE code = ?", [(code,) for code in expired]
+        )
+        conn.commit()
+        return len(expired)
+    finally:
+        conn.close()
+
+
+def check_rate_limit(client_key, limit, window_seconds):
+    """Fixed-window counter in SQLite (survives restarts, cheap on a Pi).
+
+    Returns (allowed, retry_after_seconds). A limit <= 0 disables limiting.
+    """
+    if limit <= 0 or window_seconds <= 0:
+        return True, 0
+
+    now = datetime.now(UTC)
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            "SELECT window_start, count FROM rate_limits WHERE client_key = ?",
+            (client_key,),
+        ).fetchone()
+        if row is None:
+            conn.execute(
+                "INSERT INTO rate_limits (client_key, window_start, count) "
+                "VALUES (?, ?, 1)",
+                (client_key, now.isoformat()),
+            )
+            conn.commit()
+            return True, 0
+
+        window_start, count = row
+        start = _parse_datetime(window_start)
+        if start is None or now >= start + timedelta(seconds=window_seconds):
+            conn.execute(
+                "UPDATE rate_limits SET window_start = ?, count = 1 "
+                "WHERE client_key = ?",
+                (now.isoformat(), client_key),
+            )
+            conn.commit()
+            return True, 0
+
+        if count >= limit:
+            retry_after = (start + timedelta(seconds=window_seconds) - now)
+            return False, max(1, int(retry_after.total_seconds()))
+
+        conn.execute(
+            "UPDATE rate_limits SET count = count + 1 WHERE client_key = ?",
+            (client_key,),
+        )
+        conn.commit()
+        return True, 0
     finally:
         conn.close()
