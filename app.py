@@ -1,6 +1,7 @@
 from flask import Flask, request, jsonify, redirect
 from datetime import datetime, timezone
 from urllib.parse import urlparse
+from dotenv import load_dotenv
 import sqlite3
 import secrets
 import string
@@ -8,8 +9,10 @@ import os
 
 app = Flask(__name__)
 
-DB_LOCATION = "data/links.db"
-BASE_URL = "http://localhost:5000"
+load_dotenv()
+
+DB_LOCATION = os.environ.get("DB_LOCATION", "data/links.db")
+BASE_URL = os.environ.get("BASE_URL", "http://localhost:5000")
 
 
 def get_conn():
