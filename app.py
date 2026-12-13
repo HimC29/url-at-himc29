@@ -1,11 +1,12 @@
-from flask import Flask, request, jsonify, redirect
-from datetime import datetime, timezone
-from urllib.parse import urlparse
-from dotenv import load_dotenv
-import sqlite3
-import secrets
-import string
 import os
+import secrets
+import sqlite3
+import string
+from datetime import UTC, datetime
+from urllib.parse import urlparse
+
+from dotenv import load_dotenv
+from flask import Flask, jsonify, redirect, request
 
 app = Flask(__name__)
 
@@ -51,8 +52,8 @@ def generate_code():
 
 def save_link(url, max_attempts=10):
     conn = get_conn()
-    created_at = datetime.now(timezone.utc).isoformat()
-    
+    created_at = datetime.now(UTC).isoformat()
+
     try:
         for _ in range(max_attempts):
             code = generate_code()
@@ -72,10 +73,7 @@ def save_link(url, max_attempts=10):
 
 
 def bad_request(message):
-    return jsonify({
-        "error": "bad_request",
-        "message": message
-    }), 400
+    return jsonify({"error": "bad_request", "message": message}), 400
 
 
 def parse_url(data):
@@ -119,19 +117,18 @@ def create_link():
 
     code = save_link(url)
 
-    return jsonify({
-        "code": code,
-        "shortUrl": BASE_URL + "/" + code,
-    }), 201
+    return jsonify(
+        {
+            "code": code,
+            "shortUrl": BASE_URL + "/" + code,
+        }
+    ), 201
 
 
 @app.route("/<code>")
 def follow_link(code):
     url = get_url(code)
     if not url:
-        return jsonify({
-            "error": "not_found",
-            "message": "Short link not found."
-        }), 404
+        return jsonify({"error": "not_found", "message": "Short link not found."}), 404
 
     return redirect(url, code=302)
