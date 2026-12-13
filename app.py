@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, redirect
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 import sqlite3
@@ -46,19 +46,26 @@ def generate_code():
     return "".join(code_array)
 
 
-def save_link(url):
+def save_link(url, max_attempts=10):
     conn = get_conn()
-    code = generate_code()
     created_at = datetime.now(timezone.utc).isoformat()
     
-    conn.execute(
-        "INSERT INTO links (code, url, created_at) VALUES (?, ?, ?)",
-        (code, url, created_at),
-    )
-    conn.commit()
-    conn.close()
+    try:
+        for _ in range(max_attempts):
+            code = generate_code()
+            try:
+                conn.execute(
+                    "INSERT INTO links (code, url, created_at) VALUES (?, ?, ?)",
+                    (code, url, created_at),
+                )
+                conn.commit()
+                return code
+            except sqlite3.IntegrityError:
+                continue
+    finally:
+        conn.close()
 
-    return code
+    raise RuntimeError("Could not generate a unique short code.")
 
 
 def bad_request(message):
