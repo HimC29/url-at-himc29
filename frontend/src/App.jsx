@@ -18,6 +18,11 @@ const GENERIC_ERROR_MESSAGE = "Couldn't shorten that link. Please try again.";
 // How long the Copy button keeps saying "Copied" before reverting.
 const COPIED_FEEDBACK_MS = 2000;
 
+// Cloudflare Turnstile site key (build-time env, see frontend/.env.example).
+// Empty = no captcha widget; the backend only requires a token when its
+// TURNSTILE_SECRET_KEY is set, so the two must be configured together.
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || "";
+
 export default function App() {
     // --- State -----------------------------------------------------------
     // The text currently in the long-URL input.
@@ -55,6 +60,22 @@ export default function App() {
     // Cancel any pending timer if the component ever unmounts.
     useEffect(() => {
         return () => window.clearTimeout(copiedTimerRef.current);
+    }, []);
+
+    // Load the Turnstile API script once, only when a site key is set.
+    useEffect(() => {
+        if (
+            !TURNSTILE_SITE_KEY ||
+            document.querySelector("script[data-turnstile-api]")
+        ) {
+            return;
+        }
+        const script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+        script.async = true;
+        script.defer = true;
+        script.dataset.turnstileApi = "";
+        document.head.appendChild(script);
     }, []);
 
     // Small helper: cancel the "Copied" revert timer if one is running.
@@ -132,11 +153,16 @@ export default function App() {
 
             // Real request: relative URL, so whichever origin serves this
             // page (Flask in production, the Vite dev proxy locally) is used.
+            // turnstileToken is undefined (and dropped by JSON.stringify)
+            // when no site key is configured.
             if (!response) {
+                const turnstileToken = TURNSTILE_SITE_KEY
+                    ? window.turnstile?.getResponse() || undefined
+                    : undefined;
                 response = await fetch("/api/links", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ url: trimmedUrl }),
+                    body: JSON.stringify({ url: trimmedUrl, turnstileToken }),
                 });
             }
 
@@ -192,6 +218,8 @@ export default function App() {
                     : "Failed to fetch",
             );
         } finally {
+            // Tokens are single-use: reset the widget for the next attempt.
+            window.turnstile?.reset?.();
             setIsSubmitting(false);
         }
     }
@@ -304,6 +332,14 @@ export default function App() {
                                 {isSubmitting ? "Shortening…" : "Shorten"}
                             </button>
                         </div>
+
+                        {TURNSTILE_SITE_KEY && (
+                            <div
+                                className="cf-turnstile mt-4"
+                                data-sitekey={TURNSTILE_SITE_KEY}
+                                data-theme="dark"
+                            />
+                        )}
 
                         {/*
               Error: inline under the input it belongs to, prefixed with
