@@ -126,6 +126,12 @@ the real client IP. `dist/` is git-ignored, so build it wherever you deploy.
 
 ## Changelog
 
+### v1.1.0
+
+- Privacy Policy page at `/privacy`, linked from the footer — covering what
+  is stored, IP rate-limit retention, Cloudflare/Google Fonts processing,
+  and how to request removal of a link
+
 ### v1.0.0
 
 First release of url@himc29.
