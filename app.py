@@ -3,12 +3,15 @@ import secrets
 import sqlite3
 import string
 from datetime import UTC, datetime
+from pathlib import Path
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, redirect, request
+from flask import Flask, jsonify, redirect, request, send_from_directory
 
 app = Flask(__name__)
+DIST_DIR = Path(__file__).resolve().parent / "frontend" / "dist"
+app = Flask(__name__, static_folder=str(DIST_DIR), static_url_path="")
 
 load_dotenv()
 
@@ -105,8 +108,8 @@ def get_url(code):
 
 
 @app.route("/")
-def home():
-    return "hello"
+def serve_frontend():
+    return send_from_directory(DIST_DIR, "index.html")
 
 
 @app.route("/api/links", methods=["POST"])
