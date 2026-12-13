@@ -1,5 +1,6 @@
 from flask import Flask, request, jsonify
 from datetime import datetime, timezone
+from urllib.parse import urlparse
 import sqlite3
 import secrets
 import string
@@ -8,6 +9,7 @@ import os
 app = Flask(__name__)
 
 DB_LOCATION = "data/links.db"
+BASE_URL = "http://localhost:5000"
 
 
 def get_conn():
@@ -59,6 +61,29 @@ def save_link(url):
     return code
 
 
+def bad_request(message):
+    return jsonify({
+        "error": "bad_request",
+        "message": message
+    }), 400
+
+
+def parse_url(data):
+    if not isinstance(data, dict):
+        return None, "Request body must be a JSON object."
+
+    url = data.get("url")
+    if not isinstance(url, str) or not url.strip():
+        return None, "Url data cannot be empty."
+
+    cleaned = url.strip()
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return None, "Url must start with http:// or https://."
+
+    return cleaned, None
+
+
 @app.route("/")
 def home():
     return "hello"
@@ -66,13 +91,13 @@ def home():
 
 @app.route("/api/links", methods=["POST"])
 def create_link():
-    data = request.get_json(silent=True)
-    if not data:
-        return jsonify(
-            {"error": "bad_request", "message": "Request body cannot be empty."}
-        ), 400
+    url, error = parse_url(request.get_json(silent=True))
+    if error:
+        return bad_request(error)
 
-    # MOCK DATA
-    response = {"code": "aB3xYz", "shortUrl": "https://url.himc29.dev/aB3xYz"}
+    code = save_link(url)
 
-    return jsonify(response), 201
+    return jsonify({
+        "code": code,
+        "shortUrl": BASE_URL + "/" + code,
+    }), 201
