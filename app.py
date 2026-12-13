@@ -1,4 +1,5 @@
 from flask import Flask, request, jsonify
+from datetime import datetime, timezone
 import sqlite3
 import secrets
 import string
@@ -6,11 +7,17 @@ import os
 
 app = Flask(__name__)
 
+DB_LOCATION = "data/links.db"
+
+
+def get_conn():
+    return sqlite3.connect(DB_LOCATION)
+
 
 def init_db():
     os.makedirs("data", exist_ok=True)
 
-    conn = sqlite3.connect("data/links.db")
+    conn = get_conn()
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS links (
@@ -31,10 +38,25 @@ def generate_code():
     allowed = string.ascii_letters + string.digits
     code_array = []
 
-    for i in range(6):
+    for _ in range(6):
         code_array.append(secrets.choice(allowed))
 
     return "".join(code_array)
+
+
+def save_link(url):
+    conn = get_conn()
+    code = generate_code()
+    created_at = datetime.now(timezone.utc).isoformat()
+    
+    conn.execute(
+        "INSERT INTO links (code, url, created_at) VALUES (?, ?, ?)",
+        (code, url, created_at),
+    )
+    conn.commit()
+    conn.close()
+
+    return code
 
 
 @app.route("/")
