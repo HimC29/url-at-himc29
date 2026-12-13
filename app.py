@@ -9,7 +9,6 @@ from urllib.parse import urlparse
 from dotenv import load_dotenv
 from flask import Flask, jsonify, redirect, request, send_from_directory
 
-app = Flask(__name__)
 DIST_DIR = Path(__file__).resolve().parent / "frontend" / "dist"
 app = Flask(__name__, static_folder=str(DIST_DIR), static_url_path="")
 
