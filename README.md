@@ -28,10 +28,17 @@ expired ones `410`. There are no accounts and no saved-link history.
 - **Preview** — `GET /<code>+` shows the target domain and URL without
   redirecting.
 - **Validation** — the backend accepts only `http://`/`https://` URLs up to
-  2048 characters, with no whitespace or control characters, a valid port,
-  and a non-IP, ASCII, non-punycode (`xn--`) hostname. Risky file types
-  (`.exe`, `.apk`, `.dmg`, `.zip`, `.msi`) and domains in the SQLite
-  `banned_domains` blocklist (subdomains included) are rejected with `400`.
+  2048 characters, with no whitespace or control characters, no embedded
+  credentials, a valid non-zero port, and a non-IP, ASCII, non-punycode
+  (`xn--`) hostname. Risky file types (`.exe`, `.apk`, `.dmg`, `.zip`,
+  `.msi`), domains in the SQLite `banned_domains` blocklist (subdomains
+  included), and URLs pointing back at this shortener are rejected with
+  `400`.
+- **Rate limiting & captcha** — link creation is throttled per client IP
+  (default 20/hour, `429` with `Retry-After`, counted in SQLite) and can
+  require a Cloudflare Turnstile token when configured (`403` without a
+  valid one). Unknown/expired codes return a small HTML page to browsers
+  and JSON to API clients; expired links are purged as new ones are created.
 - **Copy & errors** — the **Copy** button copies the short link ("Copied" for
   ~2s, or auto-selects the link text if clipboard access fails). API errors
   show their own `message` inline; failures with no usable message fall back
@@ -44,20 +51,22 @@ expired ones `410`. There are no accounts and no saved-link history.
 ## Tech stack
 
 - **Backend:** Flask 3.1 (`app.py` routes, `config.py` settings) with
-  `python-dotenv` — `BASE_URL` (default `http://localhost:5000`, used to build
-  `shortUrl`) and `DB_LOCATION` (default `data/links.db`) come from a `.env`
-  file at the repo root
+  `python-dotenv` — copy `.env.example` to `.env` at the repo root for
+  `BASE_URL` (default `http://localhost:5000`, used to build `shortUrl`),
+  `DB_LOCATION` (default `data/links.db`), the rate-limit settings,
+  `TURNSTILE_SECRET_KEY`, and `TRUST_PROXY_HEADERS` (only behind a reverse
+  proxy you control)
 - **Frontend:** React 19 + Vite with Tailwind CSS v4 — one small component in
   `frontend/src/App.jsx`, design tokens centralized in `frontend/src/index.css`
-- **Data:** SQLite in WAL mode (`db.py`) — a `links` table (code, URL,
-  created/expiry timestamps) and a `banned_domains` table; new links expire
-  30 days after creation
+- **Data:** SQLite in WAL mode (`db.py`) — `links` (code, URL,
+  created/expiry timestamps), `banned_domains`, and `rate_limits` tables;
+  new links expire 30 days after creation
 
 | File / Folder             | What's in it                                                       |
 | ------------------------- | ------------------------------------------------------------------ |
-| `app.py`                  | Flask routes: serve frontend, create link, redirect, `+` preview   |
-| `config.py`               | Env config (`BASE_URL`, `DB_LOCATION`) and risky extensions        |
-| `db.py`                   | SQLite storage, code generation, expiry and blocklist checks       |
+| `app.py`                  | Routes: serve frontend, create link, redirect, preview, health     |
+| `config.py`               | Env config (URLs, DB, rate limits, Turnstile) and risky extensions |
+| `db.py`                   | SQLite storage, codes, expiry purge, blocklist and rate counters   |
 | `validation.py`           | URL validation before a link is saved                              |
 | `frontend/src/App.jsx`    | The whole page: form, error/result states, copy button             |
 | `frontend/src/mockApi.js` | Dev-only mock API (stripped from production builds)                |
@@ -88,6 +97,9 @@ mock API can fake success/invalid/network/server-error responses — copy
 `?mock=off`/`?mock=network`/etc. to the page URL; it is never included in
 `npm run build`.
 
+Backend tests (stdlib `unittest`, throwaway temp DB):
+`python -m unittest discover -s tests -v`.
+
 ## Building for production
 
 Flask serves the built frontend from `frontend/dist/` at `/`, so there is no
@@ -103,8 +115,11 @@ gunicorn app:app --bind 0.0.0.0:5000
 
 Set `BASE_URL` in `.env` to the public origin (e.g.
 `https://url.himc29.dev`) so returned short links use it, and point
-`DB_LOCATION` at wherever the SQLite file should live. `dist/` is
-git-ignored, so build it wherever you deploy.
+`DB_LOCATION` at wherever the SQLite file should live. For abuse
+protection, also set `TURNSTILE_SECRET_KEY` in `.env` and
+`VITE_TURNSTILE_SITE_KEY` in `frontend/.env.local`, then rebuild; set
+`TRUST_PROXY_HEADERS=true` only when a reverse proxy you control forwards
+the real client IP. `dist/` is git-ignored, so build it wherever you deploy.
 
 ## Changelog
 
@@ -116,7 +131,10 @@ First release of url@himc29.
 - Flask API (`POST /api/links`) with redirects, a `+` preview route, and
   30-day link expiry (`404` unknown, `410` expired)
 - URL validation and a domain blocklist: scheme/length/host checks, no raw
-  IPs, no risky file types
+  IPs, embedded credentials, or risky file types, and no links back to this
+  shortener
+- Per-IP rate limiting on link creation, optional Cloudflare Turnstile
+  captcha, friendly 404/410 pages, expired-link purging, and a health check
 - SQLite persistence (WAL) with random, collision-checked codes
 - Accessible terminal-style UI matching himc29.dev, with a dev-only mock API
   for testing frontend states without the backend
