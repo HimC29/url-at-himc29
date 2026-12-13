@@ -1,0 +1,135 @@
+# url@himc29
+
+![Flask](https://img.shields.io/badge/Flask-3.1-blue)
+![React](https://img.shields.io/badge/React-19-61dafb)
+![License](https://img.shields.io/badge/License-MIT-green)
+
+A small URL shortener — paste a long link, get a short one. Flask serves the
+built React frontend, stores links in SQLite, and redirects each short code
+to its destination.
+
+## Using it
+
+Paste an `http://` or `https://` URL, hit **Shorten**, and copy the short
+link from the result panel.
+
+To see where a short link goes before following it, append `+` to the code —
+`<base>/<code>+` returns the destination domain and URL as plain text instead
+of redirecting. Short links last 30 days; unknown codes return `404` and
+expired ones `410`. There are no accounts and no saved-link history.
+
+## Features
+
+- **Shorten** — `POST /api/links` with `{ "url": "..." }` returns `201`
+  `{ code, shortUrl }`. Codes are 6 random letters/digits (generated with
+  `secrets`, collision-checked), e.g. `aB3xYz`.
+- **Redirect** — `GET /<code>` replies `302` to the original URL; serving the
+  frontend and the API from one Flask origin keeps `shortUrl` same-origin.
+- **Preview** — `GET /<code>+` shows the target domain and URL without
+  redirecting.
+- **Validation** — the backend accepts only `http://`/`https://` URLs up to
+  2048 characters, with no whitespace or control characters, a valid port,
+  and a non-IP, ASCII, non-punycode (`xn--`) hostname. Risky file types
+  (`.exe`, `.apk`, `.dmg`, `.zip`, `.msi`) and domains in the SQLite
+  `banned_domains` blocklist (subdomains included) are rejected with `400`.
+- **Copy & errors** — the **Copy** button copies the short link ("Copied" for
+  ~2s, or auto-selects the link text if clipboard access fails). API errors
+  show their own `message` inline; failures with no usable message fall back
+  to a generic error plus expandable Technical details. Editing the input
+  clears the error and any stale result.
+- **Accessible single page** — visible label, `aria-invalid`/`aria-describedby`
+  on errors, a polite live region announcing outcomes, a clear focus outline,
+  and `prefers-reduced-motion` respected.
+
+## Tech stack
+
+- **Backend:** Flask 3.1 (`app.py` routes, `config.py` settings) with
+  `python-dotenv` — `BASE_URL` (default `http://localhost:5000`, used to build
+  `shortUrl`) and `DB_LOCATION` (default `data/links.db`) come from a `.env`
+  file at the repo root
+- **Frontend:** React 19 + Vite with Tailwind CSS v4 — one small component in
+  `frontend/src/App.jsx`, design tokens centralized in `frontend/src/index.css`
+- **Data:** SQLite in WAL mode (`db.py`) — a `links` table (code, URL,
+  created/expiry timestamps) and a `banned_domains` table; new links expire
+  30 days after creation
+
+| File / Folder             | What's in it                                                       |
+| ------------------------- | ------------------------------------------------------------------ |
+| `app.py`                  | Flask routes: serve frontend, create link, redirect, `+` preview   |
+| `config.py`               | Env config (`BASE_URL`, `DB_LOCATION`) and risky extensions        |
+| `db.py`                   | SQLite storage, code generation, expiry and blocklist checks       |
+| `validation.py`           | URL validation before a link is saved                              |
+| `frontend/src/App.jsx`    | The whole page: form, error/result states, copy button             |
+| `frontend/src/mockApi.js` | Dev-only mock API (stripped from production builds)                |
+| `docs/`                   | `API.md` contract, `ui.md` design brief, `improvements.md` backlog |
+
+## Run locally
+
+```bash
+git clone https://github.com/HimC29/url-at-himc29
+cd url-at-himc29
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cd frontend
+npm install
+npm run build
+cd ..
+flask --app app run
+```
+
+Then open `http://localhost:5000`, paste a URL, and hit **Shorten**.
+
+For frontend-only work, `npm run dev` in `frontend/` serves
+`http://localhost:5173` and proxies `/api` to Flask on port 5000 (edit
+`API_PROXY_TARGET` in `frontend/vite.config.js` to change it). A dev-only
+mock API can fake success/invalid/network/server-error responses — copy
+`frontend/.env.example` to `frontend/.env.local`, or append
+`?mock=off`/`?mock=network`/etc. to the page URL; it is never included in
+`npm run build`.
+
+## Building for production
+
+Flask serves the built frontend from `frontend/dist/` at `/`, so there is no
+separate static host to configure:
+
+```bash
+cd frontend
+npm install
+npm run build
+cd ..
+gunicorn app:app --bind 0.0.0.0:5000
+```
+
+Set `BASE_URL` in `.env` to the public origin (e.g.
+`https://url.himc29.dev`) so returned short links use it, and point
+`DB_LOCATION` at wherever the SQLite file should live. `dist/` is
+git-ignored, so build it wherever you deploy.
+
+## Changelog
+
+### v1.0.0
+
+First release of url@himc29.
+
+- One-page React shortener: paste a URL, get a copyable 6-character short link
+- Flask API (`POST /api/links`) with redirects, a `+` preview route, and
+  30-day link expiry (`404` unknown, `410` expired)
+- URL validation and a domain blocklist: scheme/length/host checks, no raw
+  IPs, no risky file types
+- SQLite persistence (WAL) with random, collision-checked codes
+- Accessible terminal-style UI matching himc29.dev, with a dev-only mock API
+  for testing frontend states without the backend
+
+## Disclaimer
+
+Short links redirect to third-party destinations whose content is not
+controlled by this project. To inspect a destination before visiting it,
+append `+` to the short code (e.g. `/aB3xYz+`). Links expire 30 days after
+creation.
+
+## License
+
+MIT
+
+Bug reports and suggestions welcome — open an issue.
