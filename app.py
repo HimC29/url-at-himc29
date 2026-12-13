@@ -1,6 +1,28 @@
 from flask import Flask, request, jsonify
+import sqlite3
+import os
 
 app = Flask(__name__)
+
+
+def init_db():
+    os.makedirs("data", exist_ok=True)
+
+    conn = sqlite3.connect("data/links.db")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS links (
+            code TEXT PRIMARY KEY,
+            url TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.commit()
+    conn.close()
+
+
+init_db()
 
 
 @app.route("/")
