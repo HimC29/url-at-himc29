@@ -268,10 +268,10 @@ export default function App() {
 
     // --- Page ---------------------------------------------------------------
     return (
-        <div className="flex min-h-screen flex-col bg-ink text-stone-200">
+        <div className="flex h-dvh flex-col overflow-hidden overscroll-none bg-ink text-stone-200">
             {/* Header: the name, terminal-style. Monospace is reserved for
           this, the input, and the short link — everything else is sans. */}
-            <header className="px-4 py-4 sm:px-6">
+            <header className="shrink-0 px-4 py-4 sm:px-6">
                 <a href="/" className="font-mono text-sm text-stone-400">
                     url<span className="text-brass">@</span>himc29
                 </a>
@@ -280,13 +280,22 @@ export default function App() {
             {/*
         Main: one horizontally centred column, anchored to the TOP of
         the remaining space at roughly a third of the viewport height
-        (24vh of top padding, on top of the header). Top-anchoring is
-        deliberate: when the result panel appears below the form the
-        block grows downwards instead of shifting up to stay centred.
-        flex-1 on <main> keeps the footer at the bottom of short pages,
-        and on short screens the page simply scrolls.
+        (24vh of top padding on sm+ screens, on top of the header).
+        Top-anchoring is deliberate: when the result panel appears below
+        the form the block grows downwards instead of shifting up to
+        stay centred. On mobile the top padding is small (pt-8) so the
+        whole column fits one screen.
+
+        The root is h-dvh + overflow-hidden, so the page itself never
+        scrolls and the header/footer are always on screen together
+        (h-dvh tracks the visible viewport, unlike 100vh which extends
+        behind mobile browser chrome). flex-1 + min-h-0 + overflow-y-auto
+        on <main> is the safety valve: only if the content ever grows
+        taller than the screen (result panel, error, Turnstile, short
+        landscape phones) does the middle scroll internally instead of
+        pushing the footer off-screen or clipping the result.
       */}
-            <main className="flex flex-1 justify-center px-4 pb-12 pt-[24vh]">
+            <main className="flex min-h-0 flex-1 justify-center overflow-y-auto overscroll-contain px-4 pb-6 pt-8 sm:pb-12 sm:pt-[24vh]">
                 <div className="w-full max-w-xl self-start">
                     <h1 className="text-3xl font-bold tracking-tight">
                         Shorten a URL
@@ -415,7 +424,7 @@ export default function App() {
                 </div>
             </main>
 
-            <footer className="px-4 py-6 text-center text-sm text-stone-400">
+            <footer className="shrink-0 px-4 py-4 text-center text-sm text-stone-400 sm:py-6">
                 <p>
                     Made by Him C.{" "}
                     <a
