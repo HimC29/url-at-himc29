@@ -88,6 +88,28 @@ class ShortenerTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertIn("Domain: example.com", r.get_data(as_text=True))
 
+    def test_short_link_responses_carry_noindex_header(self):
+        code = self.create().get_json()["code"]
+
+        r = self.client.get("/" + code)
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r.headers["Location"], "https://example.com/a-very-long-url")
+        self.assertEqual(r.headers.get("X-Robots-Tag"), "noindex")
+
+        r = self.client.get("/" + code + "+")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.headers.get("X-Robots-Tag"), "noindex")
+
+        for path in ("/Ab3Xy9", "/Ab3Xy9+"):
+            r = self.client.get(path)
+            self.assertEqual(r.status_code, 404, path)
+            self.assertEqual(r.headers.get("X-Robots-Tag"), "noindex", path)
+
+        # The homepage itself stays indexable: no noindex header.
+        r = self.client.get("/")
+        self.assertEqual(r.status_code, 200)
+        self.assertIsNone(r.headers.get("X-Robots-Tag"))
+
     def test_create_invalid_url_http_400(self):
         r = self.create("not-a-url")
         self.assertEqual(r.status_code, 400)

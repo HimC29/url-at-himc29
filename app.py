@@ -171,6 +171,18 @@ def create_link():
     ), 201
 
 
+@app.after_request
+def _noindex_short_link_responses(response):
+    # Per-link pages (redirects, previews, and their 404/410 errors) must
+    # stay out of the index; the homepage must not carry this header. Only
+    # the header is added — status, Location, and cache headers are
+    # untouched. Deliberately no robots.txt rule: crawlers have to fetch
+    # these URLs to see the header.
+    if request.endpoint in ("follow_link", "preview_link"):
+        response.headers["X-Robots-Tag"] = "noindex"
+    return response
+
+
 @app.route("/<shortcode:code>")
 def follow_link(code):
     link = get_link(code)
